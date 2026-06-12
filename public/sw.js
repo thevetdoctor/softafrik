@@ -11,7 +11,7 @@ self.addEventListener('push', function (e) {
   const { title, message, redirectUrl } = data?.payload?.message || {
     title: 'Buzz Updates',
     message: 'Trending news from Buzz',
-    redirectUrl: mailServiceUrl
+    redirectUrl: mailServiceUrl,
   };
   const options = {
     body: message,
@@ -38,7 +38,7 @@ self.addEventListener('push', function (e) {
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
 
-  console.log(event.notification.data)
+  console.log(event.notification.data);
   const redirectUrl = event.notification.data?.redirectUrl || `${mailServiceUrl}`;
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

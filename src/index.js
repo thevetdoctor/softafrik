@@ -6,6 +6,11 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { mailServiceUrl, reSubscribeAlways, token } from './utils/constants';
 
+// Toast notification helper — dispatches a custom event that App.js listens for
+export const showToast = (message, type = 'info') => {
+  window.dispatchEvent(new CustomEvent('app-toast', { detail: { message, type } }));
+};
+
 if ('serviceWorker' in navigator && 'PushManager' in window) {
   navigator.serviceWorker.register('/sw.js').then((swReg) => {
     console.log('Service Worker is registered', swReg);
@@ -25,7 +30,7 @@ export const uIntArrayValue = urlBase64ToUint8Array(
 function getDeviceId() {
   let id = localStorage.getItem('deviceId');
   if (!id) {
-    id = crypto.randomUUID(); // or use a UUID library
+    id = crypto.randomUUID();
     localStorage.setItem('deviceId', id);
   }
   return id;
@@ -39,14 +44,12 @@ export const subscribeUser = async () => {
     const deviceId = getDeviceId();
     console.log('subscriptionExist', subscriptionExist);
     console.log('deviceId', deviceId);
-    alert(`Permission ${Notification.permission}`);
     // --------------------------------------------------------------
     if (!subscriptionExist || reSubscribeAlways) {
       const subscription = await sw.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: uIntArrayValue,
       });
-      // Extract the subscription JSON and attach your deviceId
       const subscriptionData = subscription.toJSON();
 
       const payload = {
@@ -69,41 +72,39 @@ export const subscribeUser = async () => {
           const errorBody = await response.json();
           throw new Error(`${JSON.stringify(errorBody.error)}`);
         } else {
-          alert(`Subscribed`);
+          showToast('Subscribed to notifications!', 'success');
         }
       } catch (e) {
-        alert(`Failed to subscribe for notifications.\nReason: ${e.message}`);
+        showToast(`Failed to subscribe: ${e.message}`, 'error');
         console.error('Subscription error:', e.message);
       }
     }
     // ---------------------------------------------------------------
   } catch (e) {
     console.log('Subscription error:', e.message);
-    alert(`Permission ${Notification.permission}`);
 
     if (Notification.permission === 'denied') {
-      alert('You’ve blocked notifications. You can enable them in your browser settings.');
+      showToast('Notifications are blocked. Enable them in your browser settings.', 'error');
     } else {
-      alert('Something went wrong while enabling notifications.');
-      alert(`${e.message}`);
+      showToast(`Something went wrong: ${e.message}`, 'error');
     }
   }
 };
 
 export const checkPermission = async () => {
-  const requestPermission = confirm('Would you like to enable notifications?');
-  if (requestPermission) {
-    // user clicked OK
+  const permission = await Notification.requestPermission();
+  if (permission === 'granted') {
+    const sw = await navigator.serviceWorker.ready;
     const subscription = await sw.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: uIntArrayValue,
     });
-    // Extract the subscription JSON and attach your deviceId
     const subscriptionData = subscription.toJSON();
+    const deviceId = getDeviceId();
 
     const payload = {
       ...subscriptionData,
-      deviceId, // your UUID from localStorage or similar
+      deviceId,
     };
     try {
       const response = await fetch(`${mailServiceUrl}/notification/subscribe`, {
@@ -119,24 +120,20 @@ export const checkPermission = async () => {
         const errorBody = await response.json();
         throw new Error(`${JSON.stringify(errorBody.error)}`);
       } else {
-        alert(`Subscribed`);
+        showToast('Subscribed to notifications!', 'success');
         return true;
       }
     } catch (e) {
-      alert(`Failed to subscribe for notifications.\nReason: ${e.message}`);
+      showToast(`Failed to subscribe: ${e.message}`, 'error');
       console.error('Subscription error:', e.message);
     }
   } else {
-    // user clicked Cancel
-    alert('Notifications not enabled.');
+    showToast('Notifications not enabled.', 'info');
   }
 };
-// subscribeUser();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <App />
-);
+root.render(<App />);
 
 // If you want to start measuring performance in your app, pass a function
 // to log results (for example: reportWebVitals(console.log))

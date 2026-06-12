@@ -4,6 +4,9 @@ import './App.css';
 import api from './utils/api';
 import { gatewayUrl, mailServiceUrl, reSubscribeAlways } from './utils/constants';
 import { checkPermission, subscribeUser } from './index';
+import NotificationModal from './components/NotificationModal';
+import Toast from './components/Toast';
+import { showToast } from './index';
 
 const App = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -15,6 +18,7 @@ const App = () => {
   });
   const [permission, setPermission] = useState(Notification.permission);
   const [status, setStatus] = useState('');
+  const [showModal, setShowModal] = useState(false);
 
   const checkPermission = async () => {
     const currentPermission = await Notification.requestPermission();
@@ -32,7 +36,17 @@ const App = () => {
   };
 
   useEffect(() => {
+    const currentPermission = Notification.permission;
+    console.log('IsPermitted:', currentPermission);
+    if (currentPermission === 'granted') {
+      subscribeUser()
+    }
+  }, []);
+
+  useEffect(() => {
     console.log('Current permission:', permission);
+    const isMobile = /Mobi|Android/i.test(navigator.userAgent);
+    console.log('isMobile', isMobile);
   }, [permission]);
 
   useEffect(() => {
@@ -58,7 +72,7 @@ const App = () => {
       return true;
     } catch (error) {
       console.error('Error:', error.message);
-      alert(`Error: ${error.message}`);
+      showToast(`Error: ${error.message}`, 'error');
       return false;
     }
   };
@@ -80,11 +94,21 @@ const App = () => {
 
   const handleConfirm = () => {
     setIsSubmitted(false);
-    alert('Thank you so much!');
+  };
+
+  const handleModalSubmit = (data) => {
+    if (data) {
+      console.log('User Info Submitted:', data);
+      // Save or send to backend
+    } else {
+      console.log('User skipped providing info');
+    }
+    checkPermission()
   };
 
   return (
     <div className="font-sans">
+      <Toast />
       {/* Hero Section */}
       <section className="bg-purple-800 text-white py-20">
         <div className="container mx-auto text-center">
@@ -104,11 +128,16 @@ const App = () => {
             <div className="p-4">
               <button
                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                onClick={checkPermission}
+                onClick={() => setShowModal(true)}
               >
                 Enable Notifications
               </button>
               <p className="mt-2 text-sm">{status}</p>
+              <NotificationModal
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                onSubmit={handleModalSubmit}
+              />
             </div>
           )}
         </div>
